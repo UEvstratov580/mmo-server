@@ -5,8 +5,8 @@ class Monster {
         this.y = y;
         this.targetX = x;
         this.targetY = y;
-        this.hp = 50;
-        this.maxHp = 50;
+        this.maxHp = 50 + Math.floor(Math.random() * 30);
+        this.hp = this.maxHp;
         this.moveTimer = 0;
     }
 
@@ -32,6 +32,7 @@ class Monster {
     respawn() {
         this.x = Math.random() * 800 + 100;
         this.y = Math.random() * 600 + 100;
+        this.maxHp = 50 + Math.floor(Math.random() * 30);
         this.hp = this.maxHp;
         this.targetX = this.x;
         this.targetY = this.y;

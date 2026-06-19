@@ -7,7 +7,7 @@ class World {
         this.monsters = [];
         this.nextId = 1;
 
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 5; i++) {
             this.monsters.push(new Monster(
                 Math.random() * 800 + 100,
                 Math.random() * 600 + 100
@@ -40,6 +40,7 @@ class World {
                 break;
             
             case 'attack':
+                // Шукаємо найближчого монстра в радіусі 80
                 let closest = null;
                 let minDist = 80;
                 for (const monster of this.monsters) {
@@ -52,9 +53,62 @@ class World {
                     }
                 }
                 if (closest) {
-                    closest.hp -= 10;
+                    // Наносимо шкоду
+                    const damage = player.attack + Math.floor(Math.random() * 5);
+                    closest.hp -= damage;
+                    
+                    // Відправляємо повідомлення про атаку всім гравцям
+                    const attackMsg = JSON.stringify({
+                        type: 'attack_info',
+                        playerId: player.id,
+                        monsterId: closest.id,
+                        damage: damage,
+                        monsterHp: closest.hp
+                    });
+                    for (const [id, p] of this.players) {
+                        if (p.ws.readyState === 1) {
+                            p.ws.send(attackMsg);
+                        }
+                    }
+                    
+                    // Якщо монстр помер
                     if (closest.hp <= 0) {
+                        // Даємо досвід гравцю
+                        const expGain = 10 + Math.floor(Math.random() * 10);
+                        player.addExp(expGain);
+                        
+                        // Відправляємо повідомлення про смерть монстра
+                        const deathMsg = JSON.stringify({
+                            type: 'monster_death',
+                            monsterId: closest.id,
+                            playerId: player.id,
+                            expGain: expGain,
+                            level: player.level
+                        });
+                        for (const [id, p] of this.players) {
+                            if (p.ws.readyState === 1) {
+                                p.ws.send(deathMsg);
+                            }
+                        }
+                        
+                        // Респавнимо монстра
                         closest.respawn();
+                    }
+                }
+                break;
+            
+            case 'chat':
+                // Розсилаємо повідомлення всім гравцям
+                const chatMsg = JSON.stringify({
+                    type: 'chat',
+                    playerId: player.id,
+                    playerName: player.name || 'Player ' + player.id,
+                    message: data.message,
+                    timestamp: Date.now()
+                });
+                for (const [id, p] of this.players) {
+                    if (p.ws.readyState === 1) {
+                        p.ws.send(chatMsg);
                     }
                 }
                 break;
@@ -85,7 +139,11 @@ class World {
             playersData.push({
                 id: player.id,
                 x: Math.round(player.x),
-                y: Math.round(player.y)
+                y: Math.round(player.y),
+                level: player.level,
+                hp: player.hp,
+                maxHp: player.maxHp,
+                name: player.name || 'Player ' + player.id
             });
         }
 
@@ -93,7 +151,8 @@ class World {
             id: m.id,
             x: Math.round(m.x),
             y: Math.round(m.y),
-            hp: m.hp
+            hp: m.hp,
+            maxHp: m.maxHp
         }));
 
         const message = JSON.stringify({
