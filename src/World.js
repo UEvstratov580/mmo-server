@@ -40,94 +40,116 @@ class World {
                 break;
             
             case 'attack':
-                // Шукаємо найближчого монстра в радіусі 80
-                let closest = null;
-                let minDist = 80;
-                for (const monster of this.monsters) {
-                    const dx = monster.x - player.x;
-                    const dy = monster.y - player.y;
-                    const dist = Math.sqrt(dx*dx + dy*dy);
-                    if (dist < minDist) {
-                        minDist = dist;
-                        closest = monster;
-                    }
-                }
-                if (closest) {
-                    // Наносимо шкоду
-                    const damage = player.attack + Math.floor(Math.random() * 5);
-                    closest.hp -= damage;
-                    
-                    // Відправляємо повідомлення про атаку всім гравцям
-                    const attackMsg = JSON.stringify({
-                        type: 'attack_info',
-                        playerId: player.id,
-                        monsterId: closest.id,
-                        damage: damage,
-                        monsterHp: closest.hp
-                    });
-                    for (const [id, p] of this.players) {
-                        if (p.ws.readyState === 1) {
-                            p.ws.send(attackMsg);
-                        }
-                    }
-                    
-                    // Якщо монстр помер
-                    if (closest.hp <= 0) {
-                        // Даємо досвід гравцю
-                        const expGain = 10 + Math.floor(Math.random() * 10);
-                        player.addExp(expGain);
-                        
-                        // Відправляємо повідомлення про смерть монстра
-                        const deathMsg = JSON.stringify({
-                            type: 'monster_death',
-                            monsterId: closest.id,
-                            playerId: player.id,
-                            expGain: expGain,
-                            level: player.level
-                        });
-                        for (const [id, p] of this.players) {
-                            if (p.ws.readyState === 1) {
-                                p.ws.send(deathMsg);
-                            }
-                        }
-                        
-                        // Респавнимо монстра
-                        closest.respawn();
-                    }
-                }
-                break;
-            
-            case 'chat':
-                // Розсилаємо повідомлення всім гравцям
-                const chatMsg = JSON.stringify({
-                    type: 'chat',
-                    playerId: player.id,
-                    playerName: player.name || 'Player ' + player.id,
-                    message: data.message,
-                    timestamp: Date.now()
-                });
-                for (const [id, p] of this.players) {
-                    if (p.ws.readyState === 1) {
-                        p.ws.send(chatMsg);
-                    }
-                }
+                this.performAttack(player);
                 break;
         }
     }
 
-    update() {
+    performAttack(player) {
+        // Шукаємо найближчого монстра в радіусі 60
+        let closest = null;
+        let minDist = 60;
+        for (const monster of this.monsters) {
+            const dx = monster.x - player.x;
+            const dy = monster.y - player.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = monster;
+            }
+        }
+        
+        if (closest) {
+            // Наносимо шкоду
+            const damage = player.attack + Math.floor(Math.random() * 5);
+            closest.hp -= damage;
+            
+            // Відправляємо повідомлення про атаку всім гравцям
+            const attackMsg = JSON.stringify({
+                type: 'attack_info',
+                playerId: player.id,
+                monsterId: closest.id,
+                damage: damage,
+                monsterHp: closest.hp
+            });
+            this.broadcast(attackMsg);
+            
+            // Якщо монстр помер
+            if (closest.hp <= 0) {
+                const expGain = 10 + Math.floor(Math.random() * 10);
+                player.addExp(expGain);
+                
+                const deathMsg = JSON.stringify({
+                    type: 'monster_death',
+                    monsterId: closest.id,
+                    playerId: player.id,
+                    expGain: expGain,
+                    level: player.level
+                });
+                this.broadcast(deathMsg);
+                
+                closest.respawn();
+            }
+        }
+    }
+
+    broadcast(message) {
         for (const [id, player] of this.players) {
+            if (player.ws.readyState === 1) {
+                player.ws.send(message);
+            }
+        }
+    }
+
+    update() {
+        // Оновлюємо гравців з перевіркою колізій
+        for (const [id, player] of this.players) {
+            let newX = player.x;
+            let newY = player.y;
+            
             const dx = player.targetX - player.x;
             const dy = player.targetY - player.y;
             const dist = Math.sqrt(dx*dx + dy*dy);
             
             if (dist > 2) {
                 const speed = 150 / 10;
-                player.x += (dx / dist) * speed;
-                player.y += (dy / dist) * speed;
+                const stepX = (dx / dist) * speed;
+                const stepY = (dy / dist) * speed;
+                
+                // Перевіряємо колізію з монстрами
+                let blocked = false;
+                for (const monster of this.monsters) {
+                    const testX = player.x + stepX;
+                    const testY = player.y + stepY;
+                    const mDx = monster.x - testX;
+                    const mDy = monster.y - testY;
+                    const mDist = Math.sqrt(mDx*mDx + mDy*mDy);
+                    
+                    // Якщо гравець занадто близько до монстра
+                    if (mDist < 35) { // Радіус колізії
+                        // Перевіряємо, чи можемо атакувати
+                        if (player.attackCooldown <= 0) {
+                            this.performAttack(player);
+                            player.attackCooldown = 20; // Кулдаун
+                        }
+                        blocked = true;
+                        break;
+                    }
+                }
+                
+                if (!blocked) {
+                    player.x += stepX;
+                    player.y += stepY;
+                }
+            }
+            
+            // Зменшуємо кулдаун атаки
+            if (player.attackCooldown > 0) {
+                player.attackCooldown--;
             }
         }
 
+        // Оновлюємо монстрів
         for (const monster of this.monsters) {
             monster.update();
         }

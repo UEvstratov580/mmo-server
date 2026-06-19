@@ -13,6 +13,7 @@ class Player {
         this.exp = 0;
         this.maxExp = 50;
         this.name = 'Player ' + id;
+        this.attackCooldown = 0;
     }
     
     addExp(amount) {
@@ -25,7 +26,6 @@ class Player {
             this.hp = this.maxHp;
             this.attack += 5;
             
-            // Відправляємо повідомлення про підвищення рівня
             const levelUpMsg = JSON.stringify({
                 type: 'level_up',
                 playerId: this.id,
