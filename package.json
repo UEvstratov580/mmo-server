@@ -7,6 +7,20 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "ws": "^8.14.2"
-  }
+    "express": "^5.2.1",
+    "socket.io": "^4.8.3",
+    "ws": "^8.21.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UEvstratov580/mmo-server.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/UEvstratov580/mmo-server/issues"
+  },
+  "homepage": "https://github.com/UEvstratov580/mmo-server#readme"
 }

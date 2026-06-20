@@ -1,39 +1,25 @@
-const WebSocket = require('ws');
-const World = require('./src/World');
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
 
-const PORT = process.env.PORT || 8080;
-const world = new World();
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
 
-const wss = new WebSocket.Server({ port: PORT });
+const PORT = process.env.PORT || 3000;
 
-console.log('MMORPG Server started on port ' + PORT);
+app.get("/", (req, res) => {
+    res.send("MMORPG server is running on Railway 🚀");
+});
 
-wss.on('connection', (ws) => {
-    console.log('New player connected');
+io.on("connection", (socket) => {
+    console.log("Player connected:", socket.id);
 
-    const player = world.addPlayer(ws);
-    ws.send(JSON.stringify({ type: 'init', id: player.id }));
-
-    ws.on('message', (rawData) => {
-        try {
-            const data = JSON.parse(rawData.toString());
-            world.handlePlayerMessage(player.id, data);
-        } catch (err) {
-            console.error('Error:', err);
-        }
-    });
-
-    ws.on('close', () => {
-        console.log('Player ' + player.id + ' disconnected');
-        world.removePlayer(player.id);
+    socket.on("disconnect", () => {
+        console.log("Player disconnected:", socket.id);
     });
 });
 
-setInterval(() => {
-    world.update();
-    world.broadcastState();
-}, 100);
-
-setInterval(() => {
-    console.log('Online: ' + world.players.size + ' players, ' + world.monsters.length + ' monsters');
-}, 5000);
+server.listen(PORT, () => {
+    console.log("🚀 Server running on port", PORT);
+});
